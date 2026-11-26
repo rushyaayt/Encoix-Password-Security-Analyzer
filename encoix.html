@@ -1,0 +1,2233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Encoix · Password security checker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23161d36'/><circle cx='16' cy='13' r='5.5' fill='%239db0ff'/><path d='M13.5 17.5h5l1.6 9h-8.2z' fill='%239db0ff'/><circle cx='16' cy='13' r='2' fill='%23161d36'/></svg>
+">
+  <style>
+/* Encoix. Dark theme. System fonts only: nothing is loaded from the network. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0f1424;
+  --surface: #161d34;
+  --surface-2: #1d2645;
+  --line: #2b3659;
+  --line-soft: #222b49;
+  --text: #e8ebf6;
+  --muted: #98a3c7;
+  --accent: #9db0ff;
+  --accent-ink: #0d1226;
+  --focus: #ffd479;
+
+  --l0: #ff6b7a;
+  --l1: #ff9d5c;
+  --l2: #f0cd55;
+  --l3: #58d6a6;
+  --l4: #5cc8f6;
+
+  --t-common-password: #ff6b7a;
+  --t-word: #ff9d5c;
+  --t-name: #ffb86b;
+  --t-custom: #ff8a8a;
+  --t-keyboard: #b69cff;
+  --t-sequence: #6ea8ff;
+  --t-repeat: #ff8fc7;
+  --t-date: #4fd5d0;
+  --t-random: #58d6a6;
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --lv: var(--line);
+}
+
+.analyzer[data-level="0"] { --lv: var(--l0); }
+.analyzer[data-level="1"] { --lv: var(--l1); }
+.analyzer[data-level="2"] { --lv: var(--l2); }
+.analyzer[data-level="3"] { --lv: var(--l3); }
+.analyzer[data-level="4"] { --lv: var(--l4); }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p, ul, ol, table { margin: 0; }
+ul { padding: 0; list-style: none; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; left: 12px; top: -48px; z-index: 10;
+  padding: 8px 12px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+}
+.skip-link:focus { top: 12px; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ masthead */
+
+.masthead {
+  max-width: 1180px; margin: 0 auto; padding: 22px 24px 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 34px; height: 34px; color: var(--accent); }
+.brand-name { font: 600 22px/1.1 var(--font-display); letter-spacing: 0.01em; }
+.brand-sub { color: var(--muted); font-size: 13px; }
+.privacy-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 13px;
+}
+.privacy-pill svg { width: 15px; height: 15px; color: var(--l3); flex: none; }
+
+/* -------------------------------------------------------------------- layout */
+
+.layout {
+  max-width: 1180px; margin: 0 auto; padding: 18px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 40px; align-items: start;
+}
+.analyzer { display: grid; gap: 28px; min-width: 0; }
+
+h1 { font: 500 clamp(30px, 4.2vw, 44px)/1.12 var(--font-display); letter-spacing: -0.01em; max-width: 18ch; }
+h2 { font: 600 15px/1.3 var(--font-body); }
+
+/* --------------------------------------------------------------------- entry */
+
+.entry { display: grid; gap: 8px; margin-top: -8px; }
+.entry label { font-weight: 600; font-size: 14px; }
+.entry-row {
+  display: flex; align-items: stretch;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  transition: border-color 0.15s;
+}
+.entry-row:focus-within { border-color: var(--accent); }
+#pw {
+  flex: 1; min-width: 0; padding: 18px 20px; border: 0; background: transparent; color: var(--text);
+  font: 400 20px/1.3 var(--font-mono); letter-spacing: 0.02em; border-radius: 16px 0 0 16px;
+}
+#pw::placeholder { color: #6a769f; font-family: var(--font-body); letter-spacing: 0; font-size: 17px; }
+#pw:focus { outline: none; }
+.entry-row .btn { border: 0; border-left: 1px solid var(--line); border-radius: 0 16px 16px 0; min-width: 84px; }
+.hint { color: var(--muted); font-size: 13px; }
+
+/* --------------------------------------------------------------------- gauge */
+
+.gauge { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+
+.pins { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); gap: 7px; height: 76px; }
+.pin {
+  height: 58px; align-self: start; border-radius: 7px 7px 11px 11px / 15px 15px 11px 11px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  transform: translateY(18px);
+  transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.2s, border-color 0.2s;
+}
+.pin.set { transform: translateY(0); background: var(--lv); border-color: transparent; }
+.shear {
+  position: absolute; left: -8px; right: -8px; top: -1px; height: 1px; opacity: 0.7;
+  background: repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 11px);
+}
+
+.verdict-label { font: 500 clamp(32px, 4vw, 46px)/1.05 var(--font-display); color: var(--lv); transition: color 0.2s; }
+.analyzer[data-level="none"] .verdict-label { color: var(--text); font-size: clamp(24px, 3vw, 30px); }
+.verdict-summary { margin-top: 8px; color: var(--muted); max-width: 40ch; }
+
+/* ---------------------------------------------------------------- pattern map */
+
+.xray { display: grid; gap: 10px; }
+.strip { display: flex; flex-wrap: wrap; gap: 3px; }
+.ch {
+  --tc: var(--t-random);
+  display: inline-grid; place-items: center; min-width: 1.9ch; height: 2.5rem; padding: 0 3px;
+  font: 500 18px/1 var(--font-mono);
+  background: color-mix(in srgb, var(--tc) 15%, transparent);
+  border-bottom: 3px solid var(--tc); border-radius: 6px 6px 0 0;
+}
+.ch[data-type="common-password"] { --tc: var(--t-common-password); }
+.ch[data-type="word"] { --tc: var(--t-word); border-bottom-style: dashed; }
+.ch[data-type="name"] { --tc: var(--t-name); border-bottom-style: dashed; }
+.ch[data-type="custom"] { --tc: var(--t-custom); border-bottom-style: dashed; }
+.ch[data-type="keyboard"] { --tc: var(--t-keyboard); border-bottom-style: dotted; }
+.ch[data-type="sequence"] { --tc: var(--t-sequence); border-bottom-style: dotted; }
+.ch[data-type="repeat"] { --tc: var(--t-repeat); border-bottom-style: double; border-bottom-width: 4px; }
+.ch[data-type="date"] { --tc: var(--t-date); border-bottom-style: dashed; }
+.ch[data-leet="1"] { text-decoration: underline wavy var(--tc) 1px; text-underline-offset: 5px; }
+
+.strip-empty { color: var(--muted); font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 14px; height: 0; border-bottom: 3px solid var(--tc, var(--t-random)); display: inline-block; }
+.legend [data-type="common-password"] { --tc: var(--t-common-password); }
+.legend [data-type="word"] { --tc: var(--t-word); }
+.legend [data-type="name"] { --tc: var(--t-name); }
+.legend [data-type="custom"] { --tc: var(--t-custom); }
+.legend [data-type="keyboard"] { --tc: var(--t-keyboard); }
+.legend [data-type="sequence"] { --tc: var(--t-sequence); }
+.legend [data-type="repeat"] { --tc: var(--t-repeat); }
+.legend [data-type="date"] { --tc: var(--t-date); }
+.legend [data-type="word"] i, .legend [data-type="name"] i, .legend [data-type="custom"] i, .legend [data-type="date"] i { border-bottom-style: dashed; }
+.legend [data-type="keyboard"] i, .legend [data-type="sequence"] i { border-bottom-style: dotted; }
+.legend [data-type="repeat"] i { border-bottom-style: double; border-bottom-width: 4px; }
+
+/* ------------------------------------------------------------------- buttons */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); color: var(--text); font: 600 14px/1.2 var(--font-body);
+  cursor: pointer; transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover:not(:disabled) { background: #b5c3ff; border-color: #b5c3ff; }
+.btn-quiet { background: transparent; }
+.btn-small { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: -8px; }
+
+/* ------------------------------------------------------------------- metrics */
+
+.metrics {
+  display: grid; grid-template-columns: 0.8fr 1.25fr 1fr; gap: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+}
+.metric { padding: 18px 20px; border-right: 1px solid var(--line-soft); display: grid; align-content: start; gap: 8px; }
+.metric:nth-child(3) { border-right: 0; }
+.metric-wide { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--line-soft); }
+.metric h2 { color: var(--muted); font-weight: 500; font-size: 13px; }
+.metric-big { font: 500 34px/1 var(--font-display); }
+.metric-sub { color: var(--muted); font-size: 13px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li {
+  padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: #6a769f;
+  font: 500 13px/1.5 var(--font-mono); text-decoration: line-through; text-decoration-color: transparent;
+}
+.chips li.on { color: var(--text); background: var(--surface-2); border-color: var(--accent); }
+
+.crack { width: 100%; border-collapse: collapse; }
+.crack th, .crack td { padding: 7px 0; text-align: left; font-weight: 400; border-top: 1px solid var(--line-soft); }
+.crack tr:first-child th, .crack tr:first-child td { border-top: 0; }
+.crack th { color: var(--muted); padding-right: 12px; }
+.crack .note { display: block; font-size: 12px; color: #7b87ad; }
+.crack td { text-align: right; font-weight: 600; white-space: nowrap; }
+
+/* ---------------------------------------------------------- findings and tips */
+
+.reasons { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 36px; }
+.reasons h2 { margin-bottom: 12px; }
+
+.findings { display: grid; gap: 14px; }
+.finding { display: grid; grid-template-columns: 22px 1fr; gap: 12px; }
+.sev {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 12px/1 var(--font-body); color: var(--accent-ink); background: var(--muted); margin-top: 1px;
+}
+.finding[data-severity="bad"] .sev { background: var(--l0); }
+.finding[data-severity="warn"] .sev { background: var(--l1); }
+.finding[data-severity="good"] .sev { background: var(--l3); }
+.finding h3 { font: 600 15px/1.35 var(--font-body); }
+.finding p { color: var(--muted); font-size: 14px; margin-top: 2px; max-width: 62ch; }
+
+.recs { display: grid; gap: 12px; counter-reset: rec; }
+.recs li { position: relative; padding-left: 18px; max-width: 52ch; }
+.recs li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 2px; background: var(--accent); }
+.empty-note { color: var(--muted); }
+
+.export {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 18px 20px; border: 1px dashed var(--line); border-radius: 14px;
+}
+.export-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ----------------------------------------------------------------- generator */
+
+.vault {
+  position: sticky; top: 16px; display: grid; gap: 18px;
+  padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+}
+.gen-value {
+  display: block; padding: 16px; min-height: 76px; border-radius: 12px; background: var(--bg);
+  border: 1px solid var(--line-soft); font: 500 19px/1.45 var(--font-mono);
+  word-break: break-all; overflow-wrap: anywhere; letter-spacing: 0.03em;
+}
+.gen-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
+.gen-strength { font-size: 13px; color: var(--muted); }
+.gen-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.gen-buttons .btn-primary { flex: 1 1 90px; }
+
+.field-group { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.field-group legend, .length-row label { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 8px; }
+.length-row { display: flex; align-items: center; justify-content: space-between; }
+.length-row label { margin: 0; }
+.length-row input {
+  width: 74px; padding: 6px 8px; text-align: center; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: 600 15px var(--font-mono);
+}
+
+input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
+
+.toggles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.toggle { position: relative; }
+.toggle input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.toggle span {
+  display: block; text-align: center; padding: 9px 0; border-radius: 10px; border: 1px solid var(--line);
+  font: 500 14px var(--font-mono); color: var(--muted); transition: background-color 0.15s, border-color 0.15s;
+}
+.toggle input:checked + span { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+.toggle input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.stack { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.text-input {
+  padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--text); font: 15px var(--font-mono);
+}
+.text-input:disabled { opacity: 0.45; }
+.text-input::placeholder { font-family: var(--font-body); color: #6a769f; font-size: 14px; }
+
+.options { gap: 10px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--text); cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.gen-note { color: var(--muted); font-size: 13px; min-height: 1.4em; }
+
+/* -------------------------------------------------------------------- footer */
+
+.footer {
+  max-width: 1180px; margin: 0 auto; padding: 8px 24px 48px;
+  display: grid; gap: 18px; color: var(--muted); font-size: 14px;
+}
+.privacy-details { border-top: 1px solid var(--line-soft); padding-top: 18px; }
+.privacy-details summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.privacy-details ul { display: grid; gap: 8px; margin-top: 12px; max-width: 76ch; padding-left: 18px; list-style: disc; }
+.dict { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.file-btn { cursor: pointer; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
+  max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 12px;
+  background: var(--text); color: var(--accent-ink); font-weight: 600; font-size: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------------------------------------------------------------- responsive */
+
+@media (max-width: 980px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .vault { position: static; }
+}
+
+@media (max-width: 680px) {
+  .masthead, .layout, .footer { padding-left: 16px; padding-right: 16px; }
+  .gauge { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metric:nth-child(2) { border-right: 0; }
+  .metric:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--line-soft); border-right: 0; }
+  .reasons { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  #pw { font-size: 17px; padding: 16px; }
+  .entry-row .btn { min-width: 70px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ------------------------------------------------------------------ vault */
+.vault h2 { font-size: 17px; }
+.vault label, .vault .field-group > label { font-weight: 600; font-size: 14px; }
+.vk-row { display: flex; gap: 8px; align-items: stretch; }
+.vk-row .text-input { flex: 1; min-width: 0; }
+.vk-strength { font-size: 13px; color: var(--muted); }
+.vk-strength[data-level="0"], .vk-strength[data-level="1"] { color: var(--l1); }
+.vk-strength[data-level="3"], .vk-strength[data-level="4"] { color: var(--l3); }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode { position: relative; }
+.mode input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.mode span { display: block; text-align: center; padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: 14px; }
+.mode input:checked + span { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+.mode input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.area { width: 100%; resize: vertical; min-height: 96px; font: 14px/1.45 var(--font-mono); word-break: break-all; }
+.vault-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.vault-buttons .btn-primary { flex: 1 1 90px; }
+.vault-note { color: var(--muted); font-size: 13px; min-height: 1.4em; }
+.vault-note[data-kind="error"] { color: var(--l0); }
+.vault-note[data-kind="ok"] { color: var(--l3); }
+.vault code { font-family: var(--font-mono); font-size: 12px; }
+input[type="file"].text-input { padding: 8px; width: 100%; }
+
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#pw">Skip to the password field</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="12.5" r="6" fill="currentColor"/><path d="M13.2 17.4h5.6l1.8 9.6h-9.2z" fill="currentColor"/><circle cx="16" cy="12.5" r="2.3" fill="var(--bg)"/></svg>
+      <div>
+        <p class="brand-name">Encoix</p>
+        <p class="brand-sub">Password security checker</p>
+      </div>
+    </div>
+    <p class="privacy-pill">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2m-7.5 0h9A1.5 1.5 0 0 1 14 8.5v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-4A1.5 1.5 0 0 1 3.5 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      Analysis runs in this tab. Nothing is stored or sent.
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="analyzer" id="analyzer" data-level="none" aria-labelledby="page-title">
+      <h1 id="page-title">How guessable is your password?</h1>
+
+      <div class="entry">
+        <label for="pw">Password to check</label>
+        <div class="entry-row">
+          <input id="pw" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="1024" placeholder="Type or paste a password" aria-describedby="pw-hint">
+          <button type="button" id="toggle-visibility" class="btn btn-quiet" aria-pressed="false">Show</button>
+        </div>
+        <p id="pw-hint" class="hint">Checked on this device as you type. Longer than 512 characters is only partly analyzed.</p>
+      </div>
+
+      <div class="gauge">
+        <div class="pins" id="pins" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="No password entered">
+          <span class="pin"></span><span class="pin"></span><span class="pin"></span><span class="pin"></span><span class="pin"></span>
+          <span class="pin"></span><span class="pin"></span><span class="pin"></span><span class="pin"></span><span class="pin"></span>
+          <span class="shear" aria-hidden="true"></span>
+        </div>
+        <div class="verdict">
+          <p class="verdict-label" id="verdict-label">Nothing to check yet</p>
+          <p class="verdict-summary" id="verdict-summary">Type or paste a password above. It is analyzed in this tab and never sent anywhere.</p>
+        </div>
+        <p class="visually-hidden" id="sr-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="xray">
+        <h2 id="xray-title">Pattern map</h2>
+        <div class="strip" id="strip" aria-hidden="true"></div>
+        <p class="strip-empty" id="strip-empty">Each character will be marked by the pattern it belongs to.</p>
+        <ul class="legend" id="legend" aria-label="Pattern key"></ul>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="clear" class="btn btn-quiet">Clear password</button>
+        <button type="button" id="reset" class="btn btn-quiet">Reset everything</button>
+      </div>
+
+      <section class="metrics" aria-label="Measurements">
+        <div class="metric">
+          <h2>Length</h2>
+          <p class="metric-big" id="m-length">0</p>
+          <p class="metric-sub" id="m-length-sub">characters</p>
+        </div>
+        <div class="metric">
+          <h2>Character types</h2>
+          <ul class="chips" id="m-classes">
+            <li data-class="lower">a–z</li>
+            <li data-class="upper">A–Z</li>
+            <li data-class="digit">0–9</li>
+            <li data-class="symbol">!@#</li>
+            <li data-class="other" hidden>other</li>
+          </ul>
+          <p class="metric-sub" id="m-unique">0 different characters</p>
+        </div>
+        <div class="metric">
+          <h2>Entropy</h2>
+          <p class="metric-big" id="m-entropy">0 bits</p>
+          <p class="metric-sub" id="m-entropy-sub">estimated</p>
+        </div>
+        <div class="metric metric-wide">
+          <h2>Time to crack</h2>
+          <table class="crack" id="m-crack"><tbody></tbody></table>
+        </div>
+      </section>
+
+      <div class="reasons">
+        <section aria-labelledby="why-title">
+          <h2 id="why-title">Why this rating</h2>
+          <ul class="findings" id="findings"></ul>
+        </section>
+        <section aria-labelledby="improve-title">
+          <h2 id="improve-title">How to improve it</h2>
+          <ul class="recs" id="recs"></ul>
+        </section>
+      </div>
+
+    </section>
+
+    <aside class="vault" aria-labelledby="vault-title">
+      <h2 id="vault-title">Encrypt and decrypt</h2>
+      <p class="hint">Lock text or a file with a passphrase (AES-256-GCM). Only someone with the same passphrase can open it.</p>
+
+      <div class="field-group">
+        <label for="vk">Passphrase</label>
+        <div class="vk-row">
+          <input id="vk" type="password" class="text-input" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Choose a long passphrase">
+          <button type="button" id="vk-toggle" class="btn btn-quiet btn-small" aria-pressed="false">Show</button>
+        </div>
+        <button type="button" id="vk-use" class="btn btn-quiet btn-small">Use the password I am checking</button>
+        <p class="vk-strength" id="vk-strength" role="status">Strength appears as you type.</p>
+      </div>
+
+      <div class="modes" role="radiogroup" aria-label="What to encrypt">
+        <label class="mode"><input type="radio" name="mode" value="text" checked><span>Text</span></label>
+        <label class="mode"><input type="radio" name="mode" value="file"><span>File</span></label>
+      </div>
+
+      <div id="mode-text" class="field-group">
+        <label for="vt-in">Message or encrypted text</label>
+        <textarea id="vt-in" class="text-input area" rows="5" spellcheck="false" placeholder="Type a message to encrypt, or paste text that starts with ENCOIX1."></textarea>
+        <div class="vault-buttons">
+          <button type="button" id="vt-enc" class="btn btn-primary">Encrypt</button>
+          <button type="button" id="vt-dec" class="btn">Decrypt</button>
+          <button type="button" id="vt-clear" class="btn btn-quiet">Clear</button>
+        </div>
+        <label for="vt-out">Result</label>
+        <textarea id="vt-out" class="text-input area" rows="5" readonly spellcheck="false"></textarea>
+        <div class="vault-buttons">
+          <button type="button" id="vt-copy" class="btn" disabled>Copy result</button>
+          <button type="button" id="vt-swap" class="btn btn-quiet" disabled>Use result as input</button>
+        </div>
+      </div>
+
+      <div id="mode-file" class="field-group" hidden>
+        <label for="vf-file">File (up to 50 MB)</label>
+        <input id="vf-file" type="file" class="text-input">
+        <div class="vault-buttons">
+          <button type="button" id="vf-enc" class="btn btn-primary">Encrypt file</button>
+          <button type="button" id="vf-dec" class="btn">Decrypt file</button>
+        </div>
+        <p class="hint">Encrypted files download as <code>.encoix</code>. The original file name is not hidden.</p>
+      </div>
+
+      <p class="vault-note" id="vault-note" role="status" aria-live="polite">Nothing is sent anywhere. If you lose the passphrase, the data cannot be recovered.</p>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <details class="privacy-details">
+      <summary>How your password is protected</summary>
+      <ul>
+        <li>The analysis and generator run in this browser tab. The page's security policy blocks all network requests, so there is nowhere for a password to go. You can confirm in your browser's network panel.</li>
+        <li>Nothing is saved: no cookies, no local storage, no logging. Encryption keys are derived on demand and never kept.</li>
+        <li>The password, passphrase and text boxes are cleared after two minutes without activity, and secrets are hidden when you switch tabs.</li>
+        <li>Browsers cannot reliably erase text from memory on demand, and extensions can read page content. For a real password you rely on, close this tab when you are done and avoid using untrusted extensions.</li>
+      </ul>
+    </details>
+    <div class="dict">
+      <p id="dict-stats">Dictionary loading…</p>
+      <label class="btn btn-quiet btn-small file-btn">Load wordlist
+        <input type="file" id="wordlist-file" accept=".txt,text/plain" hidden>
+      </label>
+      <button type="button" id="wordlist-clear" class="btn btn-quiet btn-small" hidden>Remove custom list</button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module">
+
+// ---- format ----
+// Small formatting helpers shared by the analyzer, report and UI.
+
+const MINUTE = 60;
+const HOUR = 3600;
+const DAY = 86400;
+const YEAR = 31557600;
+const MONTH = YEAR / 12;
+
+function plural(n, unit) {
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
+/** Turn a number of seconds into a short, human phrase ("3 hours", "centuries"). */
+function humanDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds >= YEAR * 1.38e10) return 'longer than the age of the universe';
+  if (seconds < 1) return 'less than a second';
+  if (seconds < MINUTE) return plural(Math.max(1, Math.round(seconds)), 'second');
+  if (seconds < HOUR) return plural(Math.round(seconds / MINUTE), 'minute');
+  if (seconds < DAY) return plural(Math.round(seconds / HOUR), 'hour');
+  if (seconds < MONTH) return plural(Math.round(seconds / DAY), 'day');
+  if (seconds < YEAR) return plural(Math.round(seconds / MONTH), 'month');
+  const years = seconds / YEAR;
+  if (years < 100) return plural(Math.round(years), 'year');
+  if (years < 1000) return 'centuries';
+  if (years < 1e6) return 'thousands of years';
+  if (years < 1e9) return 'millions of years';
+  return 'billions of years';
+}
+
+function joinList(items) {
+  if (items.length <= 1) return items.join('');
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Describe 0-based inclusive [start, end] ranges as 1-based positions. */
+function describeRanges(ranges) {
+  const parts = ranges.map(([s, e]) => (s === e ? `${s + 1}` : `${s + 1}–${e + 1}`));
+  const single = ranges.length === 1 && ranges[0][0] === ranges[0][1];
+  return `${single ? 'character' : 'characters'} ${joinList(parts)}`;
+}
+
+function formatBits(bits) {
+  return `${Math.round(bits)} bits`;
+}
+
+// ---- keyboard ----
+// QWERTY keyboard geometry: adjacency, walks and how many walks an attacker must try.
+
+const ROWS = ['1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./'];
+const ROW_OFFSET = [0, 0.5, 0.75, 1.25];
+
+const SHIFTED = {
+  '!': '1', '@': '2', '#': '3', $: '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
+  _: '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/',
+};
+
+const POS = new Map();
+ROWS.forEach((row, y) => {
+  [...row].forEach((ch, x) => POS.set(ch, { x: x + ROW_OFFSET[y], y }));
+});
+
+const ADJ = new Map();
+for (const [a, pa] of POS) {
+  const near = new Set();
+  for (const [b, pb] of POS) {
+    if (a === b) continue;
+    const dy = Math.abs(pa.y - pb.y);
+    const dx = Math.abs(pa.x - pb.x);
+    if ((dy === 0 && dx <= 1.001) || (dy === 1 && dx <= 0.751)) near.add(b);
+  }
+  ADJ.set(a, near);
+}
+
+const KEYBOARD_STATS = {
+  startingKeys: POS.size,
+  averageDegree: [...ADJ.values()].reduce((sum, s) => sum + s.size, 0) / POS.size,
+};
+
+function keyInfo(ch) {
+  if (POS.has(ch)) return { key: ch, shifted: false };
+  if (SHIFTED[ch]) return { key: SHIFTED[ch], shifted: true };
+  const lower = ch.toLowerCase();
+  if (lower !== ch && lower.length === 1 && POS.has(lower)) return { key: lower, shifted: true };
+  return null;
+}
+
+function direction(a, b) {
+  const pa = POS.get(a);
+  const pb = POS.get(b);
+  return `${pb.y - pa.y},${Math.sign(pb.x - pa.x)}`;
+}
+
+/** Find runs of 3+ characters where each key sits next to the previous one. */
+function findKeyboardRuns(chars) {
+  const infos = chars.map(keyInfo);
+  const runs = [];
+  let i = 0;
+  while (i < chars.length) {
+    if (!infos[i]) {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    let lastDir = null;
+    let turns = 1;
+    while (
+      j + 1 < chars.length &&
+      infos[j + 1] &&
+      infos[j + 1].key !== infos[j].key &&
+      ADJ.get(infos[j].key).has(infos[j + 1].key)
+    ) {
+      const dir = direction(infos[j].key, infos[j + 1].key);
+      if (lastDir !== null && dir !== lastDir) turns += 1;
+      lastDir = dir;
+      j += 1;
+    }
+    // Three keys count only when they run straight (qwe, asd, 123); a bent 3-key run is
+    // too easy to hit by chance in random text, so bent runs need 4 or more keys.
+    const keys = j - i + 1;
+    if (keys >= 4 || (keys === 3 && turns === 1)) {
+      let shifted = 0;
+      for (let k = i; k <= j; k += 1) if (infos[k].shifted) shifted += 1;
+      runs.push({ i, j, turns, shifted });
+    }
+    i = j + 1;
+  }
+  return runs;
+}
+
+function binom(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i += 1) r *= (n - k + i) / i;
+  return r;
+}
+
+const FORMULA_CAP = 64;
+
+/** Estimated number of keyboard walks of this shape an attacker would try. */
+function keyboardGuesses(length, turns, shifted) {
+  if (length > FORMULA_CAP) {
+    return keyboardGuesses(FORMULA_CAP, Math.min(turns, FORMULA_CAP), 0) *
+      Math.pow(KEYBOARD_STATS.averageDegree, length - FORMULA_CAP);
+  }
+  const { startingKeys: s, averageDegree: d } = KEYBOARD_STATS;
+  let guesses = 0;
+  for (let i = 2; i <= length; i += 1) {
+    const possibleTurns = Math.min(turns, i - 1);
+    for (let j = 1; j <= possibleTurns; j += 1) guesses += binom(i - 1, j - 1) * s * Math.pow(d, j);
+  }
+  if (shifted > 0) {
+    const unshifted = length - shifted;
+    if (unshifted === 0) {
+      guesses *= 2;
+    } else {
+      let variations = 0;
+      for (let i = 1; i <= Math.min(shifted, unshifted); i += 1) variations += binom(length, i);
+      guesses *= variations;
+    }
+  }
+  return guesses;
+}
+
+// ---- dictionary ----
+// Local dictionary used for weakness detection.
+// Everything here ships with the app. Nothing is fetched from the network.
+//
+// Three built-in lists, each ordered most-common-first (rank 1 = guessed first):
+//   - common passwords  (rank is the attacker's guess order)
+//   - English words and tech/place terms
+//   - first names
+// A user can add a custom wordlist at runtime (see buildDictionary).
+
+const WORD_DICT_SCALE = 8; // The built-in word lists are a small sample of what attackers use;
+// scaling the rank models a larger real-world dictionary instead of overstating strength.
+const MAX_TOKEN = 32;
+
+const COMMON_PASSWORDS = `
+123456 password 12345678 qwerty 123456789 12345 1234 111111 1234567 dragon 123123 baseball abc123 football
+monkey letmein 696969 shadow master 666666 qwertyuiop 123321 mustang 1234567890 michael 654321 superman
+1qaz2wsx 7777777 121212 000000 qazwsx 123qwe killer trustno1 jordan jennifer zxcvbnm asdfgh hunter buster
+soccer harley batman andrew tigger sunshine iloveyou 2000 charlie robert thomas hockey ranger daniel starwars
+112233 george computer michelle jessica pepper 1111 zxcvbn 555555 11111111 131313 freedom 777777 pass maggie
+159753 aaaaaa ginger princess joshua cheese amanda summer love ashley nicole chelsea biteme matthew access
+yankees 987654321 dallas austin thunder taylor matrix admin welcome login passw0rd password1 password123
+p@ssw0rd p@ssword admin123 root toor qwerty123 qwerty1 1q2w3e4r 1q2w3e 1qazxsw2 q1w2e3r4 abcd1234 abc12345
+abcdef abcdefg abcdefgh letmein1 welcome1 monkey123 iloveyou1 football1 baseball1 whatever secret changeme
+default guest test test123 testing hello hello123 hello1 master123 sunshine1 princess1 lovely flower passion
+blessed jesus cookie hottie superman1 qwertyui asdfghjkl asdfghjk zaq12wsx pass1234 secret123 lakers diamond
+ferrari bailey samsung iphone google facebook internet network windows linux ubuntu pokemon naruto liverpool
+arsenal barcelona cricket india123 krishna ganesh sachin rahul rohit mumbai delhi bangalore welcome123
+admin1234 administrator letmein123 passpass password12 password1234 password! 1234qwer 12345qwert 123abc
+123654 123456a a123456 a1b2c3 a1b2c3d4 aa123456 azerty azertyuiop qwer1234 qwe123 qweasd qweasdzxc q1w2e3
+1qazxsw23edc 1q2w3e4r5t 1q2w3e4r5t6y 0987654321 0000 00000 0123456789 1212 1313 1010 2222 3333 4444 5555
+6666 7777 8888 9999 123 12 1 123456789a iloveu iloveyou2 lovely1 loveme love123 football123 baseball123
+monkey1 dragon1 master1 shadow1 mustang1 michael1 jordan23 jordan1 superman123 batman123 hunter1 hunter2
+charlie1 cheese1 summer1 summer2020 summer2021 summer2022 summer2023 summer2024 winter2023 spring2024
+welcome2024 password2020 password2021 password2022 password2023 password2024 password2025 password2026
+qazwsxedc qazxsw 1qaz1qaz zxcvbnm123 asd123 asdasd asdfasdf asdf1234 asdf123 qwertyuiop123 poiuytrewq
+mypassword mypass pass123 pass12345 temp temp123 tempo123 user user123 demo demo123 sample passwd password0
+trustno1! letmein! football! batman1 iloveyou! princess123 sunshine123 ashley1 jessica1 daniel1 thomas1
+`;
+
+const WORDS = `
+about above abuse actor adult after again agent agree ahead alarm album alert alien allow alone along alpha
+alter among angel anger angle angry animal ankle annual answer apple april arena argue armor army arrow
+artist ashes asset atlas attack august aunt autumn avenue award aware awesome
+baby back bacon badge baker ball balloon banana band bank barn basic basket battery beach bean bear beast
+beauty bell belt bench berry bible bicycle bike bird birth black blade blank blast blind block blood blue
+board boat body bomb bone bonus book boom boot border boss bottle bottom brain brand brave bread break brick
+bridge bright broken brother brown brush bubble bucket buddy budget buffalo build bullet bunny burger butter
+button
+cabin cable cactus camel camera camp canada candle candy cannon canyon captain carbon card cargo carpet
+carrot castle catch cause cave cell cement center chain chair champion change chaos charge chase cheap check
+cherry chess chicken chief child chocolate choice church cigar circle circus city civil claim class clean
+clear clever click cliff climb clock cloud clown club coach coast cobra coffee coin cold color comet comic
+cool copper coral correct cotton country couple course cover crack craft crash crazy cream credit crew
+cricket crime crisp cross crowd crown cruise crystal cube culture curry curve cyber cycle
+daddy daily daisy dance danger dark dash data dawn deal dealer death debt decade deep deer delta demon
+desert design desk detail devil diamond diary diesel dinner direct disco doctor dollar dolphin domain donkey
+door double dragon drama dream dress drift drink drive drum duck dust dutch
+eagle early earth easy echo edge eight elbow electric elephant elite email empire empty enemy energy engine
+enjoy enter entry epic equal error escape essay estate eternal ethic event every exact exit extra eyes
+fabric face fact fairy faith falcon fall false family fancy fantasy farm fashion fast father fault favorite
+fear feather fence ferry fever field fight film final finger fire first fish fitness flame flash fleet
+flight flip float flood floor flower fluffy flute flying focus food force forest forever fork formula
+fortune forward fossil fox frame freedom fresh friday friend frog front frost fruit fuel funny future
+galaxy gamer garage garden garlic gate gather gear genius gentle ghost giant gift ginger giraffe girl glass
+global glory glove goal goat gold golden golf good goose grace grade grand grape grass gravity great green
+grey grid ground group grow guard guess guest guide guitar
+habit hacker hair half hammer hand happy harbor hard harmony harvest hawk head health heart heaven heavy
+helium hello helmet help hero hidden high hill history hobby hockey holiday holy home honey honor hope
+horizon horse hospital hotel house human humble hunger hunter hurricane hybrid
+icon idea image impact income index indian infinity insect inside iron island ivory
+jacket jaguar jazz jelly jewel jingle joker journey judge juice july jumbo jump june jungle junior junk
+justice
+karate keeper kernel kettle kick kids king kiss kitchen kitten kitty knife knight knock koala
+label ladder lady lake lamp land laptop laser late laugh launch laundry lava lawyer layer leader leaf learn
+leather legend lemon lens leopard lesson letter level liberty library light lightning lily limit lion
+liquid list little live lizard lobster local lock logic lonely long lotus love lucky lunch luxury
+machine magic magnet maiden major maker mango maple marble march marine mark market mars mask master match
+matrix maximum maybe meadow medal media melon memory mental mercury merry metal meteor middle midnight might
+milk million mind mine mini minute mirror mission mobile model modern moment monday money monkey monster
+month moon moral morning mother motion motor mountain mouse movie music mystery myth
+naked name nation native nature navy neon nerve network never news night ninja noble noise normal north nose
+note nothing novel nuclear number nurse
+ocean october office olive omega onion online open opera orange orbit orchid order organ origin orion oscar
+outer oven owner oxygen oyster
+pacific packet paddle page paint palace panda panel panic paper parade parent paris park parrot party pasta
+pastel patch path patrol pattern pause peace peach peanut pearl pencil penguin people pepper perfect period
+phantom phone photo phrase piano picnic picture pilot pink pioneer pirate pistol pitch pizza planet plant
+plastic plate plaza pocket poem point poker polar police pond pony pool popcorn portal potato power prairie
+prayer present press pretty price pride prince print prison private prize project promise proof proud
+public pulse pumpkin puppy purple puzzle pyramid
+quartz queen quest quick quiet quote
+rabbit race racket radar radio rain rainbow ranch range rapid raven razor ready real rebel record reflex
+region relax remote repair report rescue reset rhythm rice rich ride rider right ring rise risk river road
+robin robot rock rocket roman roof room root rose round royal rubber ruby rugby rule runner rush russia
+sacred saddle safari safe sage sail saint salad salmon salt sample sand santa sapphire satellite saturday
+sauce savage scale scarlet scene school science scissors scooter score scorpion scout screen script search
+season second secret seed senior sense series server seven shadow shake shape shark sharp sheep shell shield
+shift shine ship shirt shock shoot shore short shower shuttle sierra signal silent silk silver simple singer
+sister skate sketch skill skull slate sleep slice slide slow small smart smile smoke snake snow soccer
+social soft solar soldier solid song sonic sound soup source south space spare spark speak speed spell
+spice spider spirit spoon sport spring square squirrel stable stadium staff stage stair stamp standard star
+start state station steak steam steel stella stick still stock stone store storm story straw stream street
+strike string strong studio study style sugar summer sunday sunny sunset super supreme surf surprise swan
+sweet swim swing switch sword symbol system staple
+table tablet tackle talent tango tank target taste tattoo taxi teacher team tech temple tennis tent texas
+thanks theater theory thunder ticket tiger time tiny title toast today token tomato tomorrow tonight tool
+tooth topaz torch tornado total touch tough tower town toxic track trade traffic trail train travel
+treasure tree trend trial tribe trick tropical truck true trumpet trust truth tulip tuna tunnel turbo
+turkey turtle twelve twist
+ultra uncle under union unique unit universe update upper urban user
+vacuum valley value vampire vanilla vapor vault vector velvet venom venus version vessel victory video view
+village vintage violet violin viper virgin virtual vision visit vital vivid voice volcano volume vortex voyage
+wagon walk wall wallet walnut warm warrior wash watch water wave weapon weather wedding week weight welcome
+west whale wheat wheel whisky white wild willow wind window wine wing winner winter wire wisdom wish witch
+wizard wolf woman wonder wood world worm wrap writer
+xenon yacht yard year yellow yoga young youth zebra zero zodiac zone zoom
+account backup cloud coding computer database developer digital firewall google internet java linux python
+program router secure security software windows wifi apple amazon android bitcoin crypto login admin
+january february april may june july august september november december tuesday wednesday thursday
+india mumbai delhi kolkata chennai pune hyderabad bangalore namaste krishna ganesh lover sweetheart darling
+`;
+
+const NAMES = `
+james john robert michael william david richard joseph thomas charles chris christopher daniel matthew
+anthony mark donald steven paul andrew joshua kenneth kevin brian george edward ronald timothy jason jeffrey
+ryan jacob gary nicholas eric jonathan stephen larry justin scott brandon benjamin samuel frank gregory
+raymond alexander patrick jack dennis jerry tyler aaron jose henry adam douglas nathan peter zachary kyle
+walter harold carl jeremy keith roger gerald ethan arthur terry christian sean lawrence austin noah jesse
+albert bryan billy bruce willie jordan dylan alan ralph gabriel wayne eugene logan randy louis russell
+vincent philip bobby johnny bradley
+mary patricia jennifer linda elizabeth barbara susan jessica sarah karen nancy lisa betty margaret sandra
+ashley kimberly emily donna michelle carol amanda dorothy melissa deborah stephanie rebecca sharon laura
+cynthia kathleen amy shirley angela helen anna brenda pamela nicole emma samantha katherine christine debra
+rachel catherine carolyn janet ruth maria heather diane virginia julie joyce victoria olivia kelly christina
+lauren joan evelyn judith megan cheryl andrea hannah jacqueline martha gloria teresa sara madison frances
+kathryn janice jean abigail alice julia judy sophia grace denise amber doris marilyn danielle beverly
+isabella theresa diana natalie brittany charlotte marie kayla alexis lori
+rahul rohit amit sachin priya anjali neha pooja ravi vijay ajay sanjay suresh ramesh deepak arjun krishna
+ganesh shiva lakshmi sita raj anil sunil manoj vikram nikhil aditya akash rajesh mahesh
+`;
+
+function toList(block) {
+  return block.split(/\s+/).filter(Boolean);
+}
+
+function makeList(id, words, scale) {
+  const ranks = new Map();
+  let rank = 0;
+  let maxLen = 0;
+  for (const raw of words) {
+    const w = String(raw).trim().toLowerCase();
+    if (!w || w.length > MAX_TOKEN || ranks.has(w)) continue;
+    rank += 1;
+    ranks.set(w, rank);
+    if (w.length > maxLen) maxLen = w.length;
+  }
+  return { id, ranks, scale, size: ranks.size, maxLen };
+}
+
+/**
+ * Build a dictionary. `extraWords` is an optional custom wordlist (most common first).
+ * The result holds only lookup tables, never any user-entered password.
+ */
+function buildDictionary({ extraWords = [] } = {}) {
+  const lists = [
+    makeList('common-password', toList(COMMON_PASSWORDS), 1),
+    makeList('word', toList(WORDS), WORD_DICT_SCALE),
+    makeList('name', toList(NAMES), WORD_DICT_SCALE),
+  ];
+  if (extraWords.length > 0) lists.push(makeList('custom', extraWords, 1));
+  const maxLen = Math.max(3, ...lists.map((l) => l.maxLen));
+  const size = (id) => lists.find((l) => l.id === id)?.size ?? 0;
+  return {
+    lists,
+    maxLen,
+    stats: {
+      commonPasswords: size('common-password'),
+      words: size('word'),
+      names: size('name'),
+      custom: size('custom'),
+    },
+  };
+}
+
+const defaultDictionary = buildDictionary();
+
+// ---- matchers ----
+// Pattern matchers. Each returns match objects { type, i, j, bits, meta } where i..j is an
+// inclusive range of character positions and `bits` is log2 of how many guesses an attacker
+// would need to reach it. Matches never store the matched text, only positions and numbers.
+
+
+const bitsOf = (guesses) => Math.log2(Math.max(2, Math.min(guesses, 1e300)));
+
+// ---------------------------------------------------------------- dictionary
+
+const LEET = {
+  '@': ['a'], 4: ['a'], 8: ['b'], '(': ['c'], '<': ['c'], 3: ['e'], 6: ['g'], 9: ['g'],
+  '!': ['i', 'l'], 1: ['i', 'l'], '|': ['i', 'l'], 0: ['o'], $: ['s'], 5: ['s'], 7: ['t'], '+': ['t'], 2: ['z'],
+};
+
+/** All ways of undoing look-alike substitutions in a lowercase token (capped to stay fast). */
+function leetVariants(lowered) {
+  const chars = [...lowered];
+  const distinct = [...new Set(chars.filter((c) => LEET[c]))];
+  if (distinct.length === 0) return [];
+  const options = distinct.map((c) => [null, ...LEET[c]]);
+  if (options.reduce((p, o) => p * o.length, 1) > 200) return [];
+  const out = [];
+  const pick = new Array(distinct.length);
+  const walk = (k) => {
+    if (k === distinct.length) {
+      const subs = new Map();
+      distinct.forEach((c, idx) => {
+        if (pick[idx]) subs.set(c, pick[idx]);
+      });
+      if (subs.size === 0) return;
+      out.push({ word: chars.map((c) => subs.get(c) ?? c).join(''), subs });
+      return;
+    }
+    for (const opt of options[k]) {
+      pick[k] = opt;
+      walk(k + 1);
+    }
+  };
+  walk(0);
+  return out;
+}
+
+function leetMultiplier(subs, chars) {
+  let total = 1;
+  for (const [from, to] of subs) {
+    const substituted = chars.filter((c) => c === from).length;
+    const unsubstituted = chars.filter((c) => c === to).length;
+    if (substituted === 0 || unsubstituted === 0) {
+      total *= 2;
+    } else {
+      let v = 0;
+      for (let k = 1; k <= Math.min(substituted, unsubstituted); k += 1) v += binom(substituted + unsubstituted, k);
+      total *= v;
+    }
+  }
+  return total;
+}
+
+/** How the capitalisation of a token multiplies the attacker's work. */
+function caseInfo(token) {
+  const lowered = token.toLowerCase();
+  if (token === lowered) return { multiplier: 1, pattern: null };
+  const letters = [...token];
+  const upper = letters.filter((c) => c !== c.toLowerCase()).length;
+  const lower = letters.filter((c) => c !== c.toUpperCase()).length;
+  const first = letters[0];
+  const rest = letters.slice(1).join('');
+  if (token === token.toUpperCase()) return { multiplier: 2, pattern: 'all' };
+  if (first !== first.toLowerCase() && rest === rest.toLowerCase()) return { multiplier: 2, pattern: 'first' };
+  const last = letters[letters.length - 1];
+  const head = letters.slice(0, -1).join('');
+  if (last !== last.toLowerCase() && head === head.toLowerCase()) return { multiplier: 2, pattern: 'last' };
+  let v = 0;
+  for (let k = 1; k <= Math.min(upper, lower); k += 1) v += binom(upper + lower, k);
+  return { multiplier: Math.max(2, v), pattern: 'mixed' };
+}
+
+function dictionaryMatches(chars, dict) {
+  const n = chars.length;
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 2; j < n && j - i + 1 <= dict.maxLen; j += 1) {
+      const token = chars.slice(i, j + 1).join('');
+      const lowered = token.toLowerCase();
+      const caseData = caseInfo(token);
+      const push = (list, rank, extra, meta) => {
+        out.push({
+          type: list.id,
+          i,
+          j,
+          bits: bitsOf(rank * list.scale * caseData.multiplier * extra),
+          meta: { list: list.id, rank, leet: false, reversed: false, casePattern: caseData.pattern, ...meta },
+        });
+      };
+
+      for (const list of dict.lists) {
+        const rank = list.ranks.get(lowered);
+        if (rank !== undefined) push(list, rank, 1, {});
+      }
+
+      const folded = lowered.normalize('NFD').replace(/\p{M}+/gu, '');
+      if (folded !== lowered) {
+        for (const list of dict.lists) {
+          const rank = list.ranks.get(folded);
+          if (rank !== undefined) push(list, rank, 2, { leet: true }); // accents used as look-alikes
+        }
+      }
+
+      if (token.length >= 4) {
+        const reversed = [...lowered].reverse().join('');
+        if (reversed !== lowered) {
+          for (const list of dict.lists) {
+            const rank = list.ranks.get(reversed);
+            if (rank !== undefined) push(list, rank, 2, { reversed: true });
+          }
+        }
+      }
+
+      for (const variant of leetVariants(lowered)) {
+        for (const list of dict.lists) {
+          const rank = list.ranks.get(variant.word);
+          if (rank !== undefined) {
+            push(list, rank, leetMultiplier(variant.subs, [...lowered]), { leet: true });
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ keyboard
+
+function keyboardMatches(chars) {
+  return findKeyboardRuns(chars).map(({ i, j, turns, shifted }) => ({
+    type: 'keyboard',
+    i,
+    j,
+    bits: bitsOf(keyboardGuesses(j - i + 1, turns, shifted)),
+    meta: { turns },
+  }));
+}
+
+// ------------------------------------------------------------------ sequence
+
+const isDigit = (c) => c >= '0' && c <= '9';
+const isLetter = (c) => /^[a-z]$/i.test(c);
+
+function stepOf(a, b) {
+  if (isDigit(a) && isDigit(b)) return b.charCodeAt(0) - a.charCodeAt(0);
+  if (isLetter(a) && isLetter(b)) return b.toLowerCase().charCodeAt(0) - a.toLowerCase().charCodeAt(0);
+  return null;
+}
+
+const validStep = (d) => d !== null && d !== 0 && Math.abs(d) <= 2;
+
+function sequenceMatches(chars) {
+  const n = chars.length;
+  const out = [];
+  let i = 0;
+  while (i < n - 2) {
+    const d = stepOf(chars[i], chars[i + 1]);
+    if (!validStep(d)) {
+      i += 1;
+      continue;
+    }
+    let j = i + 1;
+    while (j + 1 < n && stepOf(chars[j], chars[j + 1]) === d) j += 1;
+    // Steps of 2 (ace, 246) need 4+ characters; at 3 they show up too often by chance.
+    if (j - i + 1 >= (Math.abs(d) === 1 ? 3 : 4)) {
+      const first = chars[i].toLowerCase();
+      let base;
+      if (['a', 'z', '0', '1', '9'].includes(first)) base = 4;
+      else if (isDigit(first)) base = 10;
+      else base = 26;
+      if (d < 0) base *= 2;
+      out.push({ type: 'sequence', i, j, bits: bitsOf(base * (j - i + 1)), meta: { step: d } });
+    }
+    i = j;
+  }
+  return out;
+}
+
+// -------------------------------------------------------------------- repeat
+
+const sameBlock = (chars, a, b, len) => {
+  for (let k = 0; k < len; k += 1) if (chars[a + k] !== chars[b + k]) return false;
+  return true;
+};
+
+function isPrimitive(chars, start, len) {
+  for (let p = 1; p < len; p += 1) {
+    if (len % p !== 0) continue;
+    let periodic = true;
+    for (let k = p; k < len; k += 1) {
+      if (chars[start + k] !== chars[start + (k % p)]) {
+        periodic = false;
+        break;
+      }
+    }
+    if (periodic) return false;
+  }
+  return true;
+}
+
+/** `scoreUnit(unitChars)` returns the bits needed to guess one copy of the repeated unit. */
+function repeatMatches(chars, scoreUnit) {
+  const n = chars.length;
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    for (let u = 1; u <= Math.floor((n - i) / 2); u += 1) {
+      if (i >= u && sameBlock(chars, i - u, i, u)) continue; // starts earlier, handled there
+      if (!sameBlock(chars, i, i + u, u)) continue;
+      let count = 2;
+      while (i + (count + 1) * u <= n && sameBlock(chars, i, i + count * u, u)) count += 1;
+      if (u * count < 3) continue;
+      if (!isPrimitive(chars, i, u)) continue;
+      const unitBits = scoreUnit(chars.slice(i, i + u));
+      out.push({
+        type: 'repeat',
+        i,
+        j: i + u * count - 1,
+        bits: unitBits + Math.log2(count),
+        meta: { unit: u, count },
+      });
+    }
+  }
+  return out;
+}
+
+// --------------------------------------------------------------------- dates
+
+const DATE_SEP = /[\s/\\_.-]/;
+
+function validDayMonth(a, b) {
+  return (a >= 1 && a <= 31 && b >= 1 && b <= 12) || (b >= 1 && b <= 31 && a >= 1 && a <= 12);
+}
+
+function expandYear(y, digits) {
+  if (digits === 4) return y;
+  return y <= 30 ? 2000 + y : 1900 + y;
+}
+
+function dateBits(year, referenceYear, separated) {
+  const spread = Math.max(Math.abs(year - referenceYear), 20);
+  return bitsOf(365.25 * spread * (separated ? 4 : 1));
+}
+
+const isDigits = (chars, start, len) => {
+  if (start + len > chars.length) return false;
+  for (let k = 0; k < len; k += 1) if (!isDigit(chars[start + k])) return false;
+  return true;
+};
+
+const num = (chars, start, len) => Number(chars.slice(start, start + len).join(''));
+
+function dateMatches(chars, referenceYear = new Date().getFullYear()) {
+  const n = chars.length;
+  const out = [];
+
+  for (let i = 0; i < n; i += 1) {
+    // Bare years: 1900-2099
+    if (isDigits(chars, i, 4)) {
+      const y = num(chars, i, 4);
+      if (y >= 1900 && y <= 2099) {
+        out.push({
+          type: 'date',
+          i,
+          j: i + 3,
+          bits: bitsOf(Math.max(Math.abs(y - referenceYear), 20)),
+          meta: { kind: 'year' },
+        });
+      }
+    }
+
+    // Dates without separators: ddmmyy / ddmmyyyy / yyyymmdd and friends
+    for (const len of [6, 8]) {
+      if (!isDigits(chars, i, len)) continue;
+      const yearDigits = len === 6 ? 2 : 4;
+      const candidates = [];
+      // day/month first or month/day first, year last
+      const a = num(chars, i, 2);
+      const b = num(chars, i + 2, 2);
+      if (validDayMonth(a, b)) candidates.push(expandYear(num(chars, i + 4, yearDigits), yearDigits));
+      // year first (yymmdd / yyyymmdd)
+      const c = num(chars, i + yearDigits, 2);
+      const d = num(chars, i + yearDigits + 2, 2);
+      if (validDayMonth(c, d)) candidates.push(expandYear(num(chars, i, yearDigits), yearDigits));
+      if (candidates.length > 0) {
+        const year = candidates.reduce((best, y) => (Math.abs(y - referenceYear) < Math.abs(best - referenceYear) ? y : best));
+        out.push({ type: 'date', i, j: i + len - 1, bits: dateBits(year, referenceYear, false), meta: { kind: 'date' } });
+      }
+    }
+
+    // Dates with separators: d/m/yy, dd-mm-yyyy, yyyy.mm.dd
+    if (isDigit(chars[i])) {
+      for (const first of [1, 2, 4]) {
+        if (!isDigits(chars, i, first)) continue;
+        const sepPos = i + first;
+        if (sepPos >= n || !DATE_SEP.test(chars[sepPos])) continue;
+        const sep = chars[sepPos];
+        for (const second of [1, 2]) {
+          const secondStart = sepPos + 1;
+          if (!isDigits(chars, secondStart, second)) continue;
+          const sep2Pos = secondStart + second;
+          if (sep2Pos >= n || chars[sep2Pos] !== sep) continue;
+          for (const third of [2, 4]) {
+            const thirdStart = sep2Pos + 1;
+            if (!isDigits(chars, thirdStart, third)) continue;
+            const x = num(chars, i, first);
+            const y = num(chars, secondStart, second);
+            const z = num(chars, thirdStart, third);
+            let year = null;
+            if (first === 4) {
+              if (third === 4) continue;
+              if (validDayMonth(y, z)) year = x;
+            } else if (validDayMonth(x, y)) {
+              year = expandYear(z, third);
+            }
+            if (year !== null && year >= 1900 && year <= 2099) {
+              out.push({
+                type: 'date',
+                i,
+                j: thirdStart + third - 1,
+                bits: dateBits(year, referenceYear, true),
+                meta: { kind: 'date' },
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// ---- analyzer ----
+// Password analysis engine. Runs entirely locally and is a pure function of its input:
+// it never stores, logs or transmits the password, and its result contains no password text,
+// only positions, counts, estimates and generic explanations.
+
+
+
+
+const MAX_ANALYZED_CHARS = 512;
+const SEGMENT_PENALTY_BITS = 1;
+const REFERENCE_YEAR = 2026;
+
+const LEVELS = [
+  { id: 0, label: 'Very weak', minBits: 0 },
+  { id: 1, label: 'Weak', minBits: 28 },
+  { id: 2, label: 'Fair', minBits: 40 },
+  { id: 3, label: 'Strong', minBits: 60 },
+  { id: 4, label: 'Excellent', minBits: 80 },
+];
+
+const SEGMENT_LABELS = {
+  'common-password': 'Common password',
+  word: 'Dictionary word',
+  name: 'Common name',
+  custom: 'Custom wordlist',
+  keyboard: 'Keyboard pattern',
+  sequence: 'Sequence',
+  repeat: 'Repeat',
+  date: 'Date or year',
+  random: 'No pattern found',
+};
+
+const ATTACK_SCENARIOS = [
+  { id: 'online-throttled', label: 'Online login, throttled', note: '100 guesses per hour', perSecond: 100 / 3600 },
+  { id: 'online-open', label: 'Online login, no limit', note: '10 guesses per second', perSecond: 10 },
+  { id: 'offline-slow', label: 'Offline, slow hash', note: '10,000 per second (bcrypt, Argon2)', perSecond: 1e4 },
+  { id: 'offline-fast', label: 'Offline, fast hash', note: '10 billion per second (MD5, SHA-1)', perSecond: 1e10 },
+];
+
+// ------------------------------------------------------------ character classes
+
+function classify(chars) {
+  const counts = { lower: 0, upper: 0, digit: 0, symbol: 0, other: 0 };
+  for (const ch of chars) {
+    const code = ch.codePointAt(0);
+    if (code > 126 || code < 32) counts.other += 1;
+    else if (ch >= 'a' && ch <= 'z') counts.lower += 1;
+    else if (ch >= 'A' && ch <= 'Z') counts.upper += 1;
+    else if (ch >= '0' && ch <= '9') counts.digit += 1;
+    else counts.symbol += 1;
+  }
+  return counts;
+}
+
+function poolSize(counts) {
+  return (counts.lower ? 26 : 0) + (counts.upper ? 26 : 0) + (counts.digit ? 10 : 0) +
+    (counts.symbol ? 33 : 0) + (counts.other ? 100 : 0);
+}
+
+// ------------------------------------------------------------- best-path search
+
+function bestPath(chars, ctx) {
+  const n = chars.length;
+  const matches = [
+    ...dictionaryMatches(chars, ctx.dictionary),
+    ...keyboardMatches(chars),
+    ...sequenceMatches(chars),
+    ...dateMatches(chars, ctx.referenceYear),
+    ...repeatMatches(chars, (unit) => unitBits(unit, ctx)),
+  ];
+  const byEnd = Array.from({ length: n + 1 }, () => []);
+  for (const m of matches) byEnd[m.j + 1].push(m);
+
+  const best = new Array(n + 1).fill(Infinity);
+  const back = new Array(n + 1).fill(null);
+  best[0] = 0;
+  for (let k = 1; k <= n; k += 1) {
+    best[k] = best[k - 1] + ctx.perCharBits;
+    back[k] = { from: k - 1, match: null };
+    for (const m of byEnd[k]) {
+      const cost = best[m.i] + m.bits + (m.i > 0 ? SEGMENT_PENALTY_BITS : 0);
+      if (cost < best[k]) {
+        best[k] = cost;
+        back[k] = { from: m.i, match: m };
+      }
+    }
+  }
+
+  const path = [];
+  for (let k = n; k > 0; k = back[k].from) path.unshift({ start: back[k].from, end: k - 1, match: back[k].match });
+  return { bits: best[n], path };
+}
+
+function unitBits(unitChars, ctx) {
+  const key = unitChars.join('');
+  if (!ctx.unitCache.has(key)) ctx.unitCache.set(key, bestPath(unitChars, ctx).bits);
+  return ctx.unitCache.get(key);
+}
+
+function toSegments(path) {
+  const segments = [];
+  for (const step of path) {
+    if (step.match) {
+      const { type, bits, meta } = step.match;
+      segments.push({
+        start: step.start,
+        end: step.end,
+        type,
+        label: SEGMENT_LABELS[type],
+        bits: Math.round(bits * 10) / 10,
+        leet: Boolean(meta.leet),
+        reversed: Boolean(meta.reversed),
+        casePattern: meta.casePattern ?? null,
+      });
+    } else {
+      const prev = segments[segments.length - 1];
+      if (prev && prev.type === 'random') {
+        prev.end = step.end;
+      } else {
+        segments.push({
+          start: step.start, end: step.end, type: 'random', label: SEGMENT_LABELS.random,
+          bits: 0, leet: false, reversed: false, casePattern: null,
+        });
+      }
+    }
+  }
+  return segments;
+}
+
+// ------------------------------------------------------------------- scoring
+
+function levelFor(bits, length) {
+  let level = 0;
+  for (const l of LEVELS) if (bits >= l.minBits) level = l.id;
+  if (length < 8) level = Math.min(level, 1); // too short to trust, whatever it contains
+  return level;
+}
+
+function scoreFor(bits, level) {
+  const bands = [[0, 28, 0, 20], [28, 40, 20, 40], [40, 60, 40, 60], [60, 80, 60, 80], [80, 120, 80, 100]];
+  let score = 100;
+  for (const [lo, hi, from, to] of bands) {
+    if (bits < hi) {
+      score = from + ((bits - lo) / (hi - lo)) * (to - from);
+      break;
+    }
+  }
+  const floor = level * 20;
+  const ceil = level === 4 ? 100 : level * 20 + 19;
+  return Math.round(Math.min(ceil, Math.max(floor, score)));
+}
+
+function crackEstimates(bits) {
+  return ATTACK_SCENARIOS.map((s) => {
+    const seconds = Math.pow(2, bits - 1) / s.perSecond; // an attacker finds it halfway through, on average
+    return { id: s.id, label: s.label, note: s.note, seconds, text: humanDuration(seconds) };
+  });
+}
+
+// ------------------------------------------------------------------ findings
+
+const bySeverity = { bad: 0, warn: 1, good: 2, info: 3 };
+
+function buildFindings({ length, counts, classCount, unique, segments, bits, structureLooksFormulaic }) {
+  const findings = [];
+  const add = (id, severity, title, detail) => findings.push({ id, severity, title, detail });
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  if (length < 8) {
+    add('length', 'bad', 'Too short', `${plural(length, 'character')}. Short passwords fall to brute force quickly, whatever they contain. Aim for at least 12, ideally 16 or more.`);
+  } else if (length < 12) {
+    add('length', 'warn', 'On the short side', `${plural(length, 'character')}. Twelve or more is a safer baseline, and each extra character multiplies the work an attacker needs.`);
+  } else if (length < 16) {
+    add('length', 'good', 'Reasonable length', `${plural(length, 'character')} is a solid base. Going to 16 or more gives a wide safety margin.`);
+  } else {
+    add('length', 'good', 'Good length', `${plural(length, 'character')} is long enough to resist most guessing attacks.`);
+  }
+
+  const patterned = segments.filter((s) => s.type !== 'random');
+  const rangesOf = (list) => list.map((s) => [s.start, s.end]);
+  const whole = (s) => s.start === 0 && s.end === length - 1;
+  const group = (pred) => patterned.filter(pred);
+
+  const common = group((s) => s.type === 'common-password');
+  if (common.length) {
+    const entire = common.some(whole);
+    add('common-password', 'bad',
+      entire ? 'Appears in common-password lists' : 'Contains a very common password',
+      entire
+        ? 'The whole password is one of the most frequently used. Attackers try these first, so it falls in moments no matter how it is capitalised.'
+        : `${cap(describeRanges(rangesOf(common)))} match a widely used password. Attackers start with these.`);
+  }
+
+  const words = group((s) => s.type === 'word' || s.type === 'custom');
+  if (words.length) {
+    const entire = words.some(whole);
+    add('word', entire ? 'bad' : 'warn',
+      entire ? 'Built from a dictionary word' : 'Contains dictionary words',
+      `${cap(describeRanges(rangesOf(words)))} ${words.length === 1 && words[0].end > words[0].start ? 'is' : 'are'} recognisable words. Cracking tools try word lists, with capitals and digits added, long before random guessing.`);
+  }
+
+  const names = group((s) => s.type === 'name');
+  if (names.length) {
+    add('name', 'warn', 'Contains a common first name',
+      `${cap(describeRanges(rangesOf(names)))} look like a first name, which is among the first things an attacker tries and is easy to learn about you.`);
+  }
+
+  const leet = group((s) => s.leet);
+  if (leet.length) {
+    add('leet', 'warn', 'Predictable look-alike swaps',
+      `${cap(describeRanges(rangesOf(leet)))} swap letters for look-alikes such as @ for a or 0 for o. Cracking tools undo these automatically, so they add very little strength.`);
+  }
+
+  const reversed = group((s) => s.reversed);
+  if (reversed.length) {
+    add('reversed', 'warn', 'Reversed word',
+      `${cap(describeRanges(rangesOf(reversed)))} are a word written backwards. Reversal is one of the standard tricks tried automatically.`);
+  }
+
+  const keyboard = group((s) => s.type === 'keyboard');
+  if (keyboard.length) {
+    add('keyboard', keyboard.some(whole) ? 'bad' : 'warn', 'Keyboard pattern',
+      `${cap(describeRanges(rangesOf(keyboard)))} follow keys that sit next to each other (like qwerty or asdf). Walks across the keyboard are tried early.`);
+  }
+
+  const sequence = group((s) => s.type === 'sequence');
+  if (sequence.length) {
+    add('sequence', sequence.some(whole) ? 'bad' : 'warn', 'Alphabet or number sequence',
+      `${cap(describeRanges(rangesOf(sequence)))} count up or down in order (like abc or 4321). Sequences are among the most predictable choices.`);
+  }
+
+  const repeat = group((s) => s.type === 'repeat');
+  if (repeat.length) {
+    add('repeat', repeat.some(whole) ? 'bad' : 'warn', 'Repeated characters or chunks',
+      `${cap(describeRanges(rangesOf(repeat)))} repeat something already used. Repetition adds length but almost no strength.`);
+  }
+
+  const dates = group((s) => s.type === 'date');
+  if (dates.length) {
+    add('date', 'warn', 'Looks like a date or year',
+      `${cap(describeRanges(rangesOf(dates)))} look like a date or a year. Birthdays and recent years are a small, well-known set of guesses.`);
+  }
+
+  if (structureLooksFormulaic) {
+    add('structure', 'warn', 'Predictable structure',
+      'A capital first letter followed by lowercase letters and then digits or a symbol at the end is the exact shape cracking tools expect.');
+  }
+
+  if (classCount === 1 && length >= 1) {
+    const only = counts.lower ? 'lowercase letters' : counts.upper ? 'capital letters' : counts.digit ? 'digits' : counts.symbol ? 'symbols' : 'one kind of character';
+    add('variety', 'warn', 'Only one type of character', `Everything here is ${only}, which keeps the pool of possibilities small. Extra length helps more than anything else.`);
+  } else if (classCount >= 3) {
+    add('variety', 'good', 'Good mix of character types', 'Mixing character types widens what an attacker has to try. Variety helps less than length and unpredictability, but it counts.');
+  }
+
+  if (length >= 6 && unique / length < 0.5) {
+    add('unique', 'warn', 'Many repeated characters', `Only ${plural(unique, 'different character')} across ${length} positions, so the password is less varied than its length suggests.`);
+  }
+
+  if (patterned.length === 0 && length >= 8) {
+    add('clean', 'good', 'No known patterns found',
+      'No dictionary words, keyboard runs, sequences, repeats or dates turned up in the local checks.');
+  }
+
+  if (bits >= 80) {
+    add('entropy', 'good', 'High estimated entropy', `About ${Math.round(bits)} bits of unpredictability. That is out of reach for current guessing hardware.`);
+  }
+
+  findings.sort((a, b) => bySeverity[a.severity] - bySeverity[b.severity]);
+  return findings;
+}
+
+function cap(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function buildRecommendations({ length, classCount, segments, level, structureLooksFormulaic }) {
+  const recs = [];
+  const add = (id, priority, text) => recs.push({ id, priority, text });
+  const has = (pred) => segments.some(pred);
+
+  if (length < 12) add('longer', 1, 'Make it longer. Aim for at least 14 characters; length adds more strength than any other change.');
+  else if (length < 16 && level < 4) add('longer', 2, 'Extend it to 16 or more characters for a comfortable safety margin.');
+
+  if (has((s) => ['common-password', 'word', 'name', 'custom'].includes(s.type))) {
+    add('words', 1, 'Replace recognisable words and names with something unrelated: a few random words strung together, or a randomly generated password.');
+  }
+  if (has((s) => s.leet)) add('leet', 2, 'Do not rely on look-alike swaps like @ for a or 0 for o. Attack tools try them automatically.');
+  if (has((s) => s.type === 'keyboard')) add('keyboard', 2, 'Avoid keyboard runs such as qwerty or asdf, in any direction.');
+  if (has((s) => s.type === 'sequence')) add('sequence', 2, 'Avoid sequences such as abc, 1234 or 9876.');
+  if (has((s) => s.type === 'repeat')) add('repeat', 2, 'Avoid repeating characters or chunks. Repetition adds length without adding strength.');
+  if (has((s) => s.type === 'date')) add('date', 2, 'Leave out birthdays, anniversaries and recent years.');
+  if (structureLooksFormulaic) add('structure', 3, 'Do not just capitalise the first letter and tack digits or a symbol onto the end. Tools try that shape first.');
+  if (classCount < 3 && length < 16) add('variety', 3, 'Mix in more kinds of characters (capitals, digits, symbols), or make up for it with extra length.');
+  if (level < 3) add('generate', 1, 'Let a password manager create a long random password for you, and keep it stored there.');
+  if (level >= 3) add('unique', 3, 'Use it for one account only, and turn on multi-factor authentication wherever it is offered.');
+
+  recs.sort((a, b) => a.priority - b.priority);
+  return recs;
+}
+
+// -------------------------------------------------------------------- analyze
+
+function emptyResult(dictionary) {
+  return {
+    empty: true,
+    length: 0,
+    truncated: false,
+    classes: { lower: 0, upper: 0, digit: 0, symbol: 0, other: 0 },
+    classCount: 0,
+    uniqueChars: 0,
+    poolSize: 0,
+    entropy: { estimatedBits: 0, theoreticalBits: 0 },
+    score: 0,
+    level: null,
+    label: 'No password',
+    summary: '',
+    segments: [],
+    crack: crackEstimates(0).map((c) => ({ ...c, seconds: 0, text: '–' })),
+    findings: [],
+    recommendations: [],
+    dictionary: dictionary.stats,
+  };
+}
+
+/**
+ * Analyze a password. Returns scores and explanations, never the password itself.
+ * @param {string} password
+ * @param {{dictionary?: object, referenceYear?: number}} [options]
+ */
+function analyze(password, options = {}) {
+  const dictionary = options.dictionary ?? defaultDictionary;
+  const all = Array.from(String(password ?? ''));
+  if (all.length === 0) return emptyResult(dictionary);
+
+  const truncated = all.length > MAX_ANALYZED_CHARS;
+  const chars = truncated ? all.slice(0, MAX_ANALYZED_CHARS) : all;
+
+  const counts = classify(all);
+  const pool = poolSize(counts);
+  const perCharBits = Math.log2(pool);
+  const ctx = {
+    dictionary,
+    referenceYear: options.referenceYear ?? REFERENCE_YEAR,
+    perCharBits,
+    unitCache: new Map(),
+  };
+
+  const { bits: pathBits, path } = bestPath(chars, ctx);
+  const theoreticalBits = all.length * perCharBits;
+  const estimatedBits = Math.min(theoreticalBits, pathBits + (all.length - chars.length) * perCharBits);
+
+  const segments = toSegments(path);
+  const classCount = Object.values(counts).filter((v) => v > 0).length;
+  const unique = new Set(all).size;
+  const level = levelFor(estimatedBits, all.length);
+  const crack = crackEstimates(estimatedBits);
+  const fast = crack.find((c) => c.id === 'offline-fast');
+  const structureLooksFormulaic = /^\p{Lu}\p{Ll}{3,}[\d\p{P}\p{S}]{1,4}$/u.test(all.join(''));
+
+  const summary = fast.seconds < 1
+    ? 'A fast offline attack would crack this in under a second.'
+    : fast.text.startsWith('longer') || /^(centuries|thousands|millions|billions)/.test(fast.text)
+      ? `A fast offline attack would need ${fast.text}.`
+      : `A fast offline attack would need about ${fast.text}.`;
+
+  return {
+    empty: false,
+    length: all.length,
+    truncated,
+    classes: counts,
+    classCount,
+    uniqueChars: unique,
+    poolSize: pool,
+    entropy: { estimatedBits, theoreticalBits },
+    score: scoreFor(estimatedBits, level),
+    level,
+    label: LEVELS[level].label,
+    summary,
+    segments,
+    crack,
+    findings: buildFindings({ length: all.length, counts, classCount, unique, segments, bits: estimatedBits, structureLooksFormulaic }),
+    recommendations: buildRecommendations({ length: all.length, classCount, segments, level, structureLooksFormulaic }),
+    dictionary: dictionary.stats,
+  };
+}
+
+
+// ---- crypto ----
+// Passphrase encryption using the Web Crypto API.
+//   Key derivation: PBKDF2-HMAC-SHA-256, 600,000 iterations, random 16-byte salt
+//   Cipher:         AES-256-GCM, random 12-byte IV, authenticated (tampering is detected)
+// Everything runs locally. Nothing is stored; each call derives a fresh key and returns bytes.
+
+const KDF_ITERATIONS = 600000;
+const SALT_BYTES = 16;
+const IV_BYTES = 12;
+const TEXT_PREFIX = 'ENCOIX1.';
+const MAGIC = new TextEncoder().encode('ENCOIX1'); // 7 bytes, also used as authenticated data
+const HEADER_BYTES = MAGIC.length + SALT_BYTES + IV_BYTES;
+
+function subtle() {
+  const s = globalThis.crypto?.subtle;
+  if (!s) throw new Error('Encryption needs a secure context. Open the file in a current browser (https or localhost).');
+  return s;
+}
+
+async function deriveKey(passphrase, salt, iterations) {
+  if (typeof passphrase !== 'string' || passphrase.length === 0) throw new Error('Enter a passphrase first.');
+  const s = subtle();
+  const material = await s.importKey('raw', new TextEncoder().encode(passphrase.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return s.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+/** Encrypt bytes. Returns MAGIC | salt | iv | ciphertext+tag. */
+async function encryptBytes(bytes, passphrase, { iterations = KDF_ITERATIONS } = {}) {
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const key = await deriveKey(passphrase, salt, iterations);
+  const body = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: MAGIC }, key, bytes));
+  const out = new Uint8Array(HEADER_BYTES + body.length);
+  out.set(MAGIC, 0);
+  out.set(salt, MAGIC.length);
+  out.set(iv, MAGIC.length + SALT_BYTES);
+  out.set(body, HEADER_BYTES);
+  return out;
+}
+
+/** Decrypt bytes produced by encryptBytes. Throws a friendly error on a wrong passphrase or changed data. */
+async function decryptBytes(data, passphrase, { iterations = KDF_ITERATIONS } = {}) {
+  if (data.length < HEADER_BYTES + 16 || !MAGIC.every((b, i) => data[i] === b)) {
+    throw new Error('This is not Encoix data, or it is incomplete.');
+  }
+  const salt = data.slice(MAGIC.length, MAGIC.length + SALT_BYTES);
+  const iv = data.slice(MAGIC.length + SALT_BYTES, HEADER_BYTES);
+  const key = await deriveKey(passphrase, salt, iterations);
+  try {
+    return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv, additionalData: MAGIC }, key, data.slice(HEADER_BYTES)));
+  } catch {
+    throw new Error('Wrong passphrase, or the data was changed.');
+  }
+}
+
+function toBase64Url(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(text) {
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+/** Encrypt text into a single copy-and-paste string. */
+async function encryptText(text, passphrase, options) {
+  if (!text) throw new Error('Type or paste some text to encrypt.');
+  const bytes = await encryptBytes(new TextEncoder().encode(text), passphrase, options);
+  return TEXT_PREFIX + toBase64Url(bytes);
+}
+
+/** Decrypt a string produced by encryptText. */
+async function decryptText(token, passphrase, options) {
+  const trimmed = String(token ?? '').replace(/\s+/g, '');
+  if (!trimmed) throw new Error('Paste the encrypted text to decrypt.');
+  if (!trimmed.startsWith(TEXT_PREFIX)) throw new Error('This does not look like Encoix text. It should start with ENCOIX1.');
+  let bytes;
+  try {
+    bytes = fromBase64Url(trimmed.slice(TEXT_PREFIX.length));
+  } catch {
+    throw new Error('The encrypted text is damaged. Copy it again in full.');
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(await decryptBytes(bytes, passphrase, options));
+}
+
+// ---- app ----
+// Encoix UI. All work happens in this tab.
+// The password lives only in the input element while you type. It is passed to analyze() for each
+// render and never copied into state, storage, a URL, a log or a network request.
+
+
+
+
+const $ = (id) => document.getElementById(id);
+
+const IDLE_MS = 2 * 60 * 1000;
+const MAX_WORDLIST_BYTES = 20 * 1024 * 1024;
+const MAX_WORDLIST_ENTRIES = 1_000_000;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const FILE_EXT = '.encoix';
+
+const el = {
+  analyzer: $('analyzer'),
+  pw: $('pw'),
+  toggle: $('toggle-visibility'),
+  pins: $('pins'),
+  verdictLabel: $('verdict-label'),
+  verdictSummary: $('verdict-summary'),
+  status: $('sr-status'),
+  strip: $('strip'),
+  stripEmpty: $('strip-empty'),
+  legend: $('legend'),
+  clear: $('clear'),
+  reset: $('reset'),
+  length: $('m-length'),
+  lengthSub: $('m-length-sub'),
+  classes: $('m-classes'),
+  unique: $('m-unique'),
+  entropy: $('m-entropy'),
+  entropySub: $('m-entropy-sub'),
+  crack: $('m-crack').querySelector('tbody'),
+  findings: $('findings'),
+  recs: $('recs'),
+  vk: $('vk'),
+  vkToggle: $('vk-toggle'),
+  vkUse: $('vk-use'),
+  vkStrength: $('vk-strength'),
+  modeText: $('mode-text'),
+  modeFile: $('mode-file'),
+  vtIn: $('vt-in'),
+  vtOut: $('vt-out'),
+  vtEnc: $('vt-enc'),
+  vtDec: $('vt-dec'),
+  vtClear: $('vt-clear'),
+  vtCopy: $('vt-copy'),
+  vtSwap: $('vt-swap'),
+  vfFile: $('vf-file'),
+  vfEnc: $('vf-enc'),
+  vfDec: $('vf-dec'),
+  note: $('vault-note'),
+  dictStats: $('dict-stats'),
+  wordlistFile: $('wordlist-file'),
+  wordlistClear: $('wordlist-clear'),
+  toast: $('toast'),
+};
+const pins = [...el.pins.querySelectorAll('.pin')];
+const DEFAULT_NOTE = 'Nothing is sent anywhere. If you lose the passphrase, the data cannot be recovered.';
+
+let dictionary = buildDictionary();
+let frame = 0;
+let idleTimer = 0;
+let toastTimer = 0;
+let busy = false;
+let lastStatusKey = '';
+
+// ------------------------------------------------------------------ helpers
+
+const pl = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+
+function toast(message) {
+  el.toast.textContent = message;
+  el.toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    el.toast.hidden = true;
+  }, 4000);
+}
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// ----------------------------------------------------------------- analyzer
+
+function schedule() {
+  if (!frame) frame = window.requestAnimationFrame(render);
+}
+
+function render() {
+  frame = 0;
+  const value = el.pw.value;
+  paint(analyze(value, { dictionary }), value);
+}
+
+function paint(result, value) {
+  const empty = result.empty;
+  el.analyzer.dataset.level = empty ? 'none' : String(result.level);
+
+  const lit = empty ? 0 : Math.max(1, Math.round(result.score / 10));
+  pins.forEach((pin, i) => pin.classList.toggle('set', i < lit));
+  el.pins.setAttribute('aria-valuenow', String(result.score));
+  el.pins.setAttribute('aria-valuetext', empty ? 'No password entered' : `${result.label}, ${result.score} out of 100`);
+
+  el.verdictLabel.textContent = empty ? 'Nothing to check yet' : result.label;
+  el.verdictSummary.textContent = empty
+    ? 'Type or paste a password above. It is analyzed in this tab and never sent anywhere.'
+    : result.summary;
+
+  const statusKey = empty ? 'empty' : `${result.level}`;
+  if (statusKey !== lastStatusKey) {
+    lastStatusKey = statusKey;
+    el.status.textContent = empty ? 'Password field is empty.' : `Strength: ${result.label}. ${result.summary}`;
+  }
+
+  paintStrip(result, value);
+  paintMetrics(result);
+  paintFindings(result);
+}
+
+function displayChar(ch, revealed) {
+  if (!revealed) return '•';
+  return ch === ' ' ? '␣' : ch;
+}
+
+function paintStrip(result, value) {
+  const revealed = el.pw.type === 'text';
+  const chars = Array.from(value);
+  el.strip.replaceChildren();
+  el.legend.replaceChildren();
+  el.stripEmpty.hidden = !result.empty;
+  if (result.empty) return;
+
+  const seen = new Set();
+  let leetSeen = false;
+  const frag = document.createDocumentFragment();
+  for (const seg of result.segments) {
+    seen.add(seg.type);
+    if (seg.leet) leetSeen = true;
+    for (let i = seg.start; i <= seg.end; i += 1) {
+      const cell = make('span', 'ch', displayChar(chars[i], revealed));
+      cell.dataset.type = seg.type;
+      cell.dataset.leet = seg.leet ? '1' : '0';
+      frag.append(cell);
+    }
+  }
+  const covered = result.segments.length ? result.segments[result.segments.length - 1].end + 1 : 0;
+  if (chars.length > covered) frag.append(make('span', 'strip-empty', ` +${chars.length - covered} more`));
+  el.strip.append(frag);
+
+  const entries = [...seen].map((type) => [type, SEGMENT_LABELS[type]]);
+  if (leetSeen) entries.push(['leet', 'Look-alike swap (wavy line)']);
+  for (const [type, label] of entries) {
+    const item = make('li');
+    const swatch = make('i');
+    swatch.dataset.type = type;
+    item.dataset.type = type;
+    item.append(swatch, label);
+    el.legend.append(item);
+  }
+}
+
+function paintMetrics(result) {
+  const names = { lower: 'lowercase letters', upper: 'capital letters', digit: 'digits', symbol: 'symbols', other: 'other characters' };
+  el.length.textContent = String(result.length);
+  el.lengthSub.textContent = result.truncated ? 'characters (first 512 analyzed)' : result.length === 1 ? 'character' : 'characters';
+
+  for (const li of el.classes.children) {
+    const cls = li.dataset.class;
+    if (!li.dataset.label) li.dataset.label = li.textContent;
+    const on = result.classes[cls] > 0;
+    li.classList.toggle('on', on);
+    if (cls === 'other') li.hidden = !on;
+    li.replaceChildren(li.dataset.label, make('span', 'visually-hidden', ` ${names[cls]}: ${on ? 'used' : 'not used'}`));
+  }
+  el.unique.textContent = pl(result.uniqueChars, 'different character');
+
+  el.entropy.textContent = `${Math.round(result.entropy.estimatedBits)} bits`;
+  el.entropySub.textContent = result.empty
+    ? 'estimated'
+    : `estimated, from the patterns found. A fully random password of this length would have ${Math.round(result.entropy.theoreticalBits)} bits.`;
+
+  el.crack.replaceChildren();
+  for (const row of result.crack) {
+    const tr = make('tr');
+    const th = make('th', '', row.label);
+    th.scope = 'row';
+    th.append(make('span', 'note', row.note));
+    tr.append(th, make('td', '', row.text));
+    el.crack.append(tr);
+  }
+}
+
+const SEVERITY = {
+  bad: { mark: '!', word: 'Problem: ' },
+  warn: { mark: '!', word: 'Warning: ' },
+  good: { mark: '✓', word: 'Good: ' },
+  info: { mark: 'i', word: '' },
+};
+
+function paintFindings(result) {
+  el.findings.replaceChildren();
+  el.recs.replaceChildren();
+  if (result.empty) {
+    el.findings.append(make('li', 'empty-note', 'Findings appear as you type.'));
+    el.recs.append(make('li', 'empty-note', 'Advice appears as you type.'));
+    return;
+  }
+  for (const f of result.findings) {
+    const sev = SEVERITY[f.severity];
+    const li = make('li', 'finding');
+    li.dataset.severity = f.severity;
+    const mark = make('span', 'sev', sev.mark);
+    mark.setAttribute('aria-hidden', 'true');
+    const body = make('div');
+    const title = make('h3');
+    if (sev.word) title.append(make('span', 'visually-hidden', sev.word));
+    title.append(f.title);
+    body.append(title, make('p', '', f.detail));
+    li.append(mark, body);
+    el.findings.append(li);
+  }
+  for (const rec of result.recommendations) el.recs.append(make('li', '', rec.text));
+}
+
+// ------------------------------------------------------- show/hide, clear, reset
+
+function setRevealed(revealed) {
+  el.pw.type = revealed ? 'text' : 'password';
+  el.toggle.textContent = revealed ? 'Hide' : 'Show';
+  el.toggle.setAttribute('aria-pressed', String(revealed));
+  render();
+}
+
+function setVkRevealed(revealed) {
+  el.vk.type = revealed ? 'text' : 'password';
+  el.vkToggle.textContent = revealed ? 'Hide' : 'Show';
+  el.vkToggle.setAttribute('aria-pressed', String(revealed));
+}
+
+function clearVault() {
+  el.vk.value = '';
+  el.vtIn.value = '';
+  el.vtOut.value = '';
+  el.vfFile.value = '';
+  el.vtCopy.disabled = true;
+  el.vtSwap.disabled = true;
+  setVkRevealed(false);
+  paintVkStrength();
+  setNote(DEFAULT_NOTE);
+}
+
+function resetEverything() {
+  el.pw.value = '';
+  clearVault();
+  dictionary = buildDictionary();
+  updateDictStats();
+  setRevealed(false);
+  el.pw.focus();
+  toast('Everything was reset.');
+}
+
+function wipeSensitive(message) {
+  el.pw.value = '';
+  clearVault();
+  setRevealed(false);
+  if (message) toast(message);
+}
+
+// -------------------------------------------------------------- encryption
+
+function setNote(text, kind = '') {
+  el.note.textContent = text;
+  if (kind) el.note.dataset.kind = kind;
+  else delete el.note.dataset.kind;
+}
+
+function paintVkStrength() {
+  const value = el.vk.value;
+  if (!value) {
+    el.vkStrength.textContent = 'Strength appears as you type.';
+    delete el.vkStrength.dataset.level;
+    return;
+  }
+  const r = analyze(value, { dictionary });
+  el.vkStrength.dataset.level = String(r.level);
+  el.vkStrength.textContent = r.level >= 3
+    ? `${r.label} passphrase. Good for protecting data.`
+    : `${r.label} passphrase. Anyone with the encrypted data could try to guess it, so use something stronger.`;
+}
+
+function setBusy(on, label) {
+  busy = on;
+  for (const b of [el.vtEnc, el.vtDec, el.vfEnc, el.vfDec]) b.disabled = on;
+  if (on) setNote(label);
+}
+
+async function run(label, task) {
+  if (busy) return;
+  setBusy(true, label);
+  try {
+    await task();
+  } catch (error) {
+    setNote(error.message, 'error');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function showResult(text, message) {
+  el.vtOut.value = text;
+  el.vtCopy.disabled = !text;
+  el.vtSwap.disabled = !text;
+  setNote(message, 'ok');
+}
+
+function textAction(kind) {
+  const label = kind === 'enc' ? 'Encrypting…' : 'Decrypting…';
+  return run(label, async () => {
+    if (kind === 'enc') showResult(await encryptText(el.vtIn.value, el.vk.value), 'Encrypted. Copy it and keep your passphrase safe.');
+    else showResult(await decryptText(el.vtIn.value, el.vk.value), 'Decrypted.');
+  });
+}
+
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // fall back to a temporary selection for older browsers
+  }
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.setAttribute('readonly', '');
+  box.className = 'visually-hidden';
+  document.body.append(box);
+  box.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  box.remove();
+  return ok;
+}
+
+async function copyResult() {
+  if (!el.vtOut.value) return;
+  toast((await writeClipboard(el.vtOut.value)) ? 'Copied.' : 'Copy was blocked. Select the text and copy it by hand.');
+}
+
+function download(name, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function fileAction(kind) {
+  const file = el.vfFile.files[0];
+  if (!file) {
+    setNote('Choose a file first.', 'error');
+    return Promise.resolve();
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    setNote('That file is over 50 MB. Choose a smaller one.', 'error');
+    return Promise.resolve();
+  }
+  return run(kind === 'enc' ? 'Encrypting file…' : 'Decrypting file…', async () => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (kind === 'enc') {
+      download(`${file.name}${FILE_EXT}`, await encryptBytes(bytes, el.vk.value));
+      setNote(`Saved ${file.name}${FILE_EXT}. Keep your passphrase safe.`, 'ok');
+    } else {
+      const plain = await decryptBytes(bytes, el.vk.value);
+      const name = file.name.toLowerCase().endsWith(FILE_EXT) ? file.name.slice(0, -FILE_EXT.length) : `${file.name}.decrypted`;
+      download(name, plain);
+      setNote(`Saved ${name}.`, 'ok');
+    }
+  });
+}
+
+function setMode(mode) {
+  el.modeText.hidden = mode !== 'text';
+  el.modeFile.hidden = mode !== 'file';
+}
+
+// ------------------------------------------------------------- dictionary
+
+function updateDictStats() {
+  const s = dictionary.stats;
+  let text = `Local dictionary: ${pl(s.commonPasswords, 'common password')}, ${pl(s.words, 'word')} and ${pl(s.names, 'name')}.`;
+  if (s.custom) text += ` Plus ${pl(s.custom, 'entry')} from your wordlist.`;
+  el.dictStats.textContent = text;
+  el.wordlistClear.hidden = !s.custom;
+}
+
+async function loadWordlist(file) {
+  if (!file) return;
+  if (file.size > MAX_WORDLIST_BYTES) {
+    toast('That file is over 20 MB. Use a shorter list.');
+    return;
+  }
+  const text = await file.text();
+  const words = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, MAX_WORDLIST_ENTRIES);
+  if (words.length === 0) {
+    toast('No entries found. Use a text file with one word per line.');
+    return;
+  }
+  dictionary = buildDictionary({ extraWords: words });
+  updateDictStats();
+  render();
+  paintVkStrength();
+  toast(`Loaded ${pl(dictionary.stats.custom, 'entry')}. The list stays on this device.`);
+}
+
+// ------------------------------------------------------------------ wiring
+
+function bumpIdle() {
+  window.clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(() => {
+    if (el.pw.value || el.vk.value || el.vtIn.value || el.vtOut.value) wipeSensitive('Cleared after 2 minutes without activity.');
+  }, IDLE_MS);
+}
+
+el.pw.addEventListener('input', schedule);
+el.toggle.addEventListener('click', () => setRevealed(el.pw.type === 'password'));
+el.clear.addEventListener('click', () => {
+  el.pw.value = '';
+  render();
+  el.pw.focus();
+});
+el.reset.addEventListener('click', resetEverything);
+
+el.vk.addEventListener('input', paintVkStrength);
+el.vkToggle.addEventListener('click', () => setVkRevealed(el.vk.type === 'password'));
+el.vkUse.addEventListener('click', () => {
+  if (!el.pw.value) {
+    setNote('Type a password in the checker first.', 'error');
+    return;
+  }
+  el.vk.value = el.pw.value;
+  paintVkStrength();
+  setNote('Passphrase copied from the checker.');
+});
+for (const radio of document.querySelectorAll('input[name="mode"]')) {
+  radio.addEventListener('change', () => radio.checked && setMode(radio.value));
+}
+el.vtEnc.addEventListener('click', () => textAction('enc'));
+el.vtDec.addEventListener('click', () => textAction('dec'));
+el.vtClear.addEventListener('click', () => {
+  el.vtIn.value = '';
+  el.vtOut.value = '';
+  el.vtCopy.disabled = true;
+  el.vtSwap.disabled = true;
+  setNote(DEFAULT_NOTE);
+});
+el.vtCopy.addEventListener('click', copyResult);
+el.vtSwap.addEventListener('click', () => {
+  el.vtIn.value = el.vtOut.value;
+  el.vtOut.value = '';
+  el.vtCopy.disabled = true;
+  el.vtSwap.disabled = true;
+  setNote('Result moved to the input box.');
+});
+el.vfEnc.addEventListener('click', () => fileAction('enc'));
+el.vfDec.addEventListener('click', () => fileAction('dec'));
+
+el.wordlistFile.addEventListener('change', async () => {
+  await loadWordlist(el.wordlistFile.files[0]);
+  el.wordlistFile.value = '';
+});
+el.wordlistClear.addEventListener('click', () => {
+  dictionary = buildDictionary();
+  updateDictStats();
+  render();
+  paintVkStrength();
+  toast('Custom wordlist removed.');
+});
+
+for (const type of ['input', 'keydown', 'pointerdown']) document.addEventListener(type, bumpIdle, { passive: true });
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (el.pw.type === 'text') setRevealed(false);
+  if (el.vk.type === 'text') setVkRevealed(false);
+});
+
+window.addEventListener('pagehide', () => {
+  el.pw.value = '';
+  el.vk.value = '';
+  el.vtIn.value = '';
+  el.vtOut.value = '';
+});
+
+updateDictStats();
+render();
+bumpIdle();
+
+</script>
+</body>
+</html>
