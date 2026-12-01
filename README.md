@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🔐 Encoix Password Security Analyzer
+# 🔐 Encoix Password Security Analyzerh
 
 **A privacy-first password analyzer and encryption tool that runs entirely in your browser.**
 
